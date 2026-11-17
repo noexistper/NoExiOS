@@ -30,3 +30,28 @@ dist/
 # Windows temporary files
 Thumbs.db
 Desktop.ini
+
+# Generated boot images and build outputs
+/boot/noexios.iso
+/boot/iso/boot/noexi.elf
+/boot/iso/EFI/BOOT/BOOTX64.EFI
+/boot/iso/limine-uefi-cd.bin
+/boot/qemu/edk2-x86_64-vars.fd
+
+# Redundant archives
+/tools/limine/limine-binary.tar.gz
+
+# Backup source files
+**/* (Backup File).rs
+
+# Unused Limine architectures
+/tools/limine/limine-binary/BOOTAA64.EFI
+/tools/limine/limine-binary/BOOTIA32.EFI
+/tools/limine/limine-binary/BOOTLOONGARCH64.EFI
+/tools/limine/limine-binary/BOOTRISCV64.EFI
+
+# Unused legacy BIOS boot files
+/tools/limine/limine-binary/limine-bios-cd.bin
+/tools/limine/limine-binary/limine-bios-hdd.h
+/tools/limine/limine-binary/limine-bios-pxe.bin
+/tools/limine/limine-binary/limine-bios.sys
