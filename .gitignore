@@ -1,0 +1,32 @@
+
+# Rust build outputs
+/target/
+**/target/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Node.js
+node_modules/
+dist/
+
+# IDE and temporary files
+.vscode/
+*.log
+*.tmp
+
+# Secrets and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Windows temporary files
+Thumbs.db
+Desktop.ini
