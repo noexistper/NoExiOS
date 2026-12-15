@@ -1,4 +1,3 @@
-
 pub const PAGE_SIZE: u64 = 4096;
 pub const MAX_RESERVATIONS: usize = 64;
 
@@ -94,11 +93,7 @@ impl ReservationList {
             return Err(ReservationError::CapacityExceeded);
         }
 
-        self.reservations[self.len] = Some(Reservation {
-            start,
-            end,
-            reason,
-        });
+        self.reservations[self.len] = Some(Reservation { start, end, reason });
 
         self.len += 1;
 
@@ -121,11 +116,46 @@ impl ReservationList {
         self.reservations[index].as_ref()
     }
 
+    /// Find the first reservation matching the supplied reason.
+    ///
+    /// Returns `None` when no reservation has that reason.
+    pub fn find_by_reason(&self, reason: ReservationReason) -> Option<&Reservation> {
+        for index in 0..self.len {
+            let reservation = self.reservations[index].as_ref()?;
+
+            if reservation.reason == reason {
+                return Some(reservation);
+            }
+        }
+
+        None
+    }
+
+    /// Count reservations matching the supplied reason.
+    ///
+    /// This allows callers to detect missing or duplicate reservations.
+    pub fn count_by_reason(&self, reason: ReservationReason) -> usize {
+        let mut count = 0;
+
+        for index in 0..self.len {
+            if let Some(reservation) = self.reservations[index].as_ref() {
+                if reservation.reason == reason {
+                    count += 1;
+                }
+            }
+        }
+
+        count
+    }
+
     /// Check that all stored reservations have valid boundaries.
     pub fn validate(&self) -> Result<(), ReservationError> {
+        if self.len > MAX_RESERVATIONS {
+            return Err(ReservationError::CapacityExceeded);
+        }
+
         for index in 0..self.len {
-            let reservation = self.reservations[index]
-                .ok_or(ReservationError::InvalidRange)?;
+            let reservation = self.reservations[index].ok_or(ReservationError::InvalidRange)?;
 
             if reservation.start >= reservation.end {
                 return Err(ReservationError::InvalidRange);
@@ -139,10 +169,7 @@ impl ReservationList {
     ///
     /// The page address must be aligned to PAGE_SIZE.
     /// Any overlap reserves the entire physical page.
-    pub fn is_page_reserved(
-        &self,
-        page_start: u64,
-    ) -> Result<bool, ReservationError> {
+    pub fn is_page_reserved(&self, page_start: u64) -> Result<bool, ReservationError> {
         if page_start % PAGE_SIZE != 0 {
             return Err(ReservationError::InvalidRange);
         }
@@ -152,17 +179,14 @@ impl ReservationList {
             .ok_or(ReservationError::AddressOverflow)?;
 
         for index in 0..self.len {
-            let reservation = self.reservations[index]
-                .ok_or(ReservationError::InvalidRange)?;
+            let reservation = self.reservations[index].ok_or(ReservationError::InvalidRange)?;
 
             if reservation.start >= reservation.end {
                 return Err(ReservationError::InvalidRange);
             }
 
             // Check whether the page and reservation overlap.
-            if reservation.start < page_end
-                && reservation.end > page_start
-            {
+            if reservation.start < page_end && reservation.end > page_start {
                 return Ok(true);
             }
         }
@@ -183,10 +207,7 @@ mod tests {
     fn adds_valid_reservation() {
         let mut list = ReservationList::new();
 
-        assert_eq!(
-            list.add(0x1000, 0x2000, ReservationReason::Kernel),
-            Ok(())
-        );
+        assert_eq!(list.add(0x1000, 0x2000, ReservationReason::Kernel), Ok(()));
 
         assert_eq!(list.len(), 1);
 
@@ -195,6 +216,42 @@ mod tests {
         assert_eq!(reservation.start, 0x1000);
         assert_eq!(reservation.end, 0x3000);
         assert_eq!(reservation.reason, ReservationReason::Kernel);
+    }
+
+    #[test]
+    fn finds_reservation_by_reason() {
+        let mut list = ReservationList::new();
+
+        list.add(0x1000, 0x1000, ReservationReason::Kernel).unwrap();
+        list.add(0x3000, 0x2000, ReservationReason::Bitmap).unwrap();
+
+        let reservation = list.find_by_reason(ReservationReason::Bitmap).unwrap();
+
+        assert_eq!(reservation.start, 0x3000);
+        assert_eq!(reservation.end, 0x5000);
+        assert_eq!(reservation.reason, ReservationReason::Bitmap);
+    }
+
+    #[test]
+    fn returns_none_when_reason_is_not_found() {
+        let mut list = ReservationList::new();
+
+        list.add(0x1000, 0x1000, ReservationReason::Kernel).unwrap();
+
+        assert!(list.find_by_reason(ReservationReason::Bitmap).is_none());
+    }
+
+    #[test]
+    fn counts_reservations_by_reason() {
+        let mut list = ReservationList::new();
+
+        list.add(0x1000, 0x1000, ReservationReason::Bitmap).unwrap();
+        list.add(0x3000, 0x1000, ReservationReason::Kernel).unwrap();
+        list.add(0x5000, 0x1000, ReservationReason::Bitmap).unwrap();
+
+        assert_eq!(list.count_by_reason(ReservationReason::Bitmap), 2);
+        assert_eq!(list.count_by_reason(ReservationReason::Kernel), 1);
+        assert_eq!(list.count_by_reason(ReservationReason::Firmware), 0);
     }
 
     #[test]
@@ -226,8 +283,7 @@ mod tests {
         let mut list = ReservationList::new();
 
         for _ in 0..MAX_RESERVATIONS {
-            list.add(0x1000, 0x1000, ReservationReason::Other)
-                .unwrap();
+            list.add(0x1000, 0x1000, ReservationReason::Other).unwrap();
         }
 
         assert_eq!(
@@ -242,11 +298,8 @@ mod tests {
     fn allows_overlapping_reservations() {
         let mut list = ReservationList::new();
 
-        list.add(0x1000, 0x3000, ReservationReason::Kernel)
-            .unwrap();
-
-        list.add(0x2000, 0x1000, ReservationReason::Bitmap)
-            .unwrap();
+        list.add(0x1000, 0x3000, ReservationReason::Kernel).unwrap();
+        list.add(0x2000, 0x1000, ReservationReason::Bitmap).unwrap();
 
         assert_eq!(list.len(), 2);
         assert_eq!(list.validate(), Ok(()));
@@ -260,10 +313,7 @@ mod tests {
             reason: ReservationReason::Kernel,
         };
 
-        assert_eq!(
-            reservation.covered_page_range(),
-            Some((0x1000, 0x3000))
-        );
+        assert_eq!(reservation.covered_page_range(), Some((0x1000, 0x3000)));
     }
 
     #[test]
@@ -274,10 +324,7 @@ mod tests {
             reason: ReservationReason::Framebuffer,
         };
 
-        assert_eq!(
-            reservation.covered_page_range(),
-            Some((0x2000, 0x5000))
-        );
+        assert_eq!(reservation.covered_page_range(), Some((0x2000, 0x5000)));
     }
 
     #[test]
@@ -304,8 +351,7 @@ mod page_reservation_tests {
     fn detects_page_fully_inside_reservation() {
         let mut list = ReservationList::new();
 
-        list.add(0x2000, 0x2000, ReservationReason::Kernel)
-            .unwrap();
+        list.add(0x2000, 0x2000, ReservationReason::Kernel).unwrap();
 
         assert_eq!(list.is_page_reserved(0x2000), Ok(true));
         assert_eq!(list.is_page_reserved(0x3000), Ok(true));
@@ -315,8 +361,7 @@ mod page_reservation_tests {
     fn detects_partial_page_overlap() {
         let mut list = ReservationList::new();
 
-        list.add(0x1800, 0x100, ReservationReason::Other)
-            .unwrap();
+        list.add(0x1800, 0x100, ReservationReason::Other).unwrap();
 
         assert_eq!(list.is_page_reserved(0x1000), Ok(true));
         assert_eq!(list.is_page_reserved(0x2000), Ok(false));
@@ -326,8 +371,7 @@ mod page_reservation_tests {
     fn leaves_unreserved_pages_available() {
         let mut list = ReservationList::new();
 
-        list.add(0x3000, 0x1000, ReservationReason::Kernel)
-            .unwrap();
+        list.add(0x3000, 0x1000, ReservationReason::Kernel).unwrap();
 
         assert_eq!(list.is_page_reserved(0x1000), Ok(false));
         assert_eq!(list.is_page_reserved(0x2000), Ok(false));
@@ -339,9 +383,7 @@ mod page_reservation_tests {
     fn detects_overlapping_reservations() {
         let mut list = ReservationList::new();
 
-        list.add(0x2000, 0x2000, ReservationReason::Kernel)
-            .unwrap();
-
+        list.add(0x2000, 0x2000, ReservationReason::Kernel).unwrap();
         list.add(0x3000, 0x1000, ReservationReason::Bootloader)
             .unwrap();
 

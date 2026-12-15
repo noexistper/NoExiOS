@@ -1,4 +1,3 @@
-
 use limine::framebuffer::Framebuffer;
 
 pub struct DisplayInfo {
@@ -56,8 +55,7 @@ impl FramebufferWriter {
         }
 
         // Calculate framebuffer memory size safely.
-        let memory_size_u64 =
-            framebuffer.height.checked_mul(framebuffer.pitch)?;
+        let memory_size_u64 = framebuffer.height.checked_mul(framebuffer.pitch)?;
 
         let memory_size = usize::try_from(memory_size_u64).ok()?;
 
@@ -89,23 +87,15 @@ impl FramebufferWriter {
     }
 
     /// Draw one pixel.
-    pub fn draw_pixel(
-        &mut self,
-        x: u64,
-        y: u64,
-        red: u8,
-        green: u8,
-        blue: u8,
-    ) {
+    pub fn draw_pixel(&mut self, x: u64, y: u64, red: u8, green: u8, blue: u8) {
         if x >= self.info.width || y >= self.info.height {
             return;
         }
 
-        let offset = match y
-            .checked_mul(self.info.pitch)
-            .and_then(|value| x.checked_mul(4)
-                .and_then(|x_offset| value.checked_add(x_offset)))
-        {
+        let offset = match y.checked_mul(self.info.pitch).and_then(|value| {
+            x.checked_mul(4)
+                .and_then(|x_offset| value.checked_add(x_offset))
+        }) {
             Some(offset) => match usize::try_from(offset) {
                 Ok(offset) => offset,
                 Err(_) => return,
@@ -114,12 +104,14 @@ impl FramebufferWriter {
         };
 
         // Ensure the complete pixel fits in framebuffer memory.
-        if offset.checked_add(4).is_none_or(|end| end > self.memory_size) {
+        if offset
+            .checked_add(4)
+            .is_none_or(|end| end > self.memory_size)
+        {
             return;
         }
 
-        let pixel_value =
-            ((red as u32) << self.info.red_mask_shift)
+        let pixel_value = ((red as u32) << self.info.red_mask_shift)
             | ((green as u32) << self.info.green_mask_shift)
             | ((blue as u32) << self.info.blue_mask_shift);
 
@@ -133,7 +125,6 @@ impl FramebufferWriter {
             }
         }
     }
-
 
     /// Draw a filled rectangle.
     pub fn draw_rect(
@@ -161,12 +152,7 @@ impl FramebufferWriter {
     }
 
     /// Fill the entire display with one colour.
-    pub fn clear_screen(
-        &mut self,
-        red: u8,
-        green: u8,
-        blue: u8,
-    ) {
+    pub fn clear_screen(&mut self, red: u8, green: u8, blue: u8) {
         for y in 0..self.info.height {
             for x in 0..self.info.width {
                 self.draw_pixel(x, y, red, green, blue);

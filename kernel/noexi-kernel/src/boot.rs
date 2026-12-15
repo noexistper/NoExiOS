@@ -1,4 +1,3 @@
-
 /// Available NoExiOS startup modes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BootMode {

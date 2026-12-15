@@ -1,4 +1,3 @@
-
 use limine::memmap;
 
 /// NoExiOS physical memory page size.
@@ -50,8 +49,7 @@ impl MemoryRegion {
 
     /// Whether both boundaries are page-aligned.
     pub const fn is_page_aligned(&self) -> bool {
-        self.start % PAGE_SIZE == 0
-            && self.end % PAGE_SIZE == 0
+        self.start % PAGE_SIZE == 0 && self.end % PAGE_SIZE == 0
     }
 }
 
@@ -102,10 +100,7 @@ impl RegionList {
     }
 
     /// Add a region to the collection.
-    pub fn push(
-        &mut self,
-        region: MemoryRegion,
-    ) -> Result<(), RegionListError> {
+    pub fn push(&mut self, region: MemoryRegion) -> Result<(), RegionListError> {
         if self.len >= MAX_MEMORY_REGIONS {
             return Err(RegionListError::CapacityExceeded);
         }
@@ -196,9 +191,7 @@ pub fn classify_type(memory_type: u64) -> RegionKind {
         memmap::MEMMAP_ACPI_RECLAIMABLE => RegionKind::AcpiReclaimable,
         memmap::MEMMAP_ACPI_NVS => RegionKind::AcpiNvs,
         memmap::MEMMAP_BAD_MEMORY => RegionKind::BadMemory,
-        memmap::MEMMAP_BOOTLOADER_RECLAIMABLE => {
-            RegionKind::BootloaderReclaimable
-        }
+        memmap::MEMMAP_BOOTLOADER_RECLAIMABLE => RegionKind::BootloaderReclaimable,
         memmap::MEMMAP_EXECUTABLE_AND_MODULES => RegionKind::KernelModules,
         memmap::MEMMAP_FRAMEBUFFER => RegionKind::Framebuffer,
         memmap::MEMMAP_MAPPED_RESERVED => RegionKind::MappedReserved,
@@ -240,8 +233,7 @@ pub fn from_entry(
     if kind == RegionKind::Usable {
         let safe_base = base.max(LOW_MEMORY_RESERVED_END);
 
-        let start = align_up(safe_base)
-            .ok_or(RegionListError::InvalidEntry)?;
+        let start = align_up(safe_base).ok_or(RegionListError::InvalidEntry)?;
 
         let end = original_end & !(PAGE_SIZE - 1);
 
@@ -249,11 +241,7 @@ pub fn from_entry(
             return Ok(None);
         }
 
-        return Ok(Some(MemoryRegion {
-            start,
-            end,
-            kind,
-        }));
+        return Ok(Some(MemoryRegion { start, end, kind }));
     }
 
     Ok(Some(MemoryRegion {
@@ -275,11 +263,7 @@ pub fn collect_regions() -> Result<RegionList, RegionListError> {
     let mut list = RegionList::new();
 
     for entry in response.entries() {
-        let region = from_entry(
-            entry.base,
-            entry.length,
-            entry.type_,
-        )?;
+        let region = from_entry(entry.base, entry.length, entry.type_)?;
 
         if let Some(region) = region {
             list.push(region)?;
@@ -312,11 +296,7 @@ pub fn inspect() {
     stats.total_regions = entries.len() as u64;
 
     for (index, entry) in entries.iter().enumerate() {
-        let region = match from_entry(
-            entry.base,
-            entry.length,
-            entry.type_,
-        ) {
+        let region = match from_entry(entry.base, entry.length, entry.type_) {
             Ok(Some(region)) => region,
 
             Ok(None) => continue,
@@ -330,23 +310,21 @@ pub fn inspect() {
         if region.kind == RegionKind::Usable {
             stats.usable_regions += 1;
 
-            stats.usable_bytes =
-                match stats.usable_bytes.checked_add(region.size()) {
-                    Some(value) => value,
-                    None => {
-                        stats.invalid_regions += 1;
-                        continue;
-                    }
-                };
+            stats.usable_bytes = match stats.usable_bytes.checked_add(region.size()) {
+                Some(value) => value,
+                None => {
+                    stats.invalid_regions += 1;
+                    continue;
+                }
+            };
 
-            stats.usable_pages =
-                match stats.usable_pages.checked_add(region.page_count()) {
-                    Some(value) => value,
-                    None => {
-                        stats.invalid_regions += 1;
-                        continue;
-                    }
-                };
+            stats.usable_pages = match stats.usable_pages.checked_add(region.page_count()) {
+                Some(value) => value,
+                None => {
+                    stats.invalid_regions += 1;
+                    continue;
+                }
+            };
 
             crate::serial_write("[CANDIDATE ");
             crate::serial_write_u64(index as u64);

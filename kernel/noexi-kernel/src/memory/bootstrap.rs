@@ -1,7 +1,5 @@
-
 use core::{
-    ptr,
-    slice,
+    ptr, slice,
     sync::atomic::{AtomicBool, Ordering},
 };
 
@@ -13,8 +11,7 @@ use crate::memory::bitmap::{Bitmap, BitmapError};
 /// This supports approximately 64 GiB of physical memory.
 pub const BOOTSTRAP_BITMAP_CAPACITY_BYTES: usize = 2 * 1024 * 1024;
 
-const BOOTSTRAP_MAX_PAGES: u64 =
-    (BOOTSTRAP_BITMAP_CAPACITY_BYTES as u64) * 8;
+const BOOTSTRAP_MAX_PAGES: u64 = (BOOTSTRAP_BITMAP_CAPACITY_BYTES as u64) * 8;
 
 /// Static storage lives in the kernel's BSS and is therefore
 /// part of the kernel image reserved by the bootloader.
@@ -66,6 +63,13 @@ pub fn initialize(page_count: u64) -> Result<Bitmap<'static>, BootstrapError> {
         slice::from_raw_parts_mut(pointer, required_bytes)
     };
 
-    Bitmap::new(storage, page_count)
-        .map_err(BootstrapError::BitmapInitializationFailed)
+    match Bitmap::new(storage, page_count) {
+        Ok(bitmap) => Ok(bitmap),
+
+        Err(error) => {
+            INITIALIZED.store(false, Ordering::Release);
+
+            Err(BootstrapError::BitmapInitializationFailed(error))
+        }
+    }
 }

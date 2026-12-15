@@ -30,10 +30,18 @@ if ($LASTEXITCODE -ne 0) {
     throw "Release build failed."
 }
 
+# Verify release kernel
+if (!(Test-Path $KernelBuild)) {
+    throw "Release kernel ELF not found: $KernelBuild"
+}
+
 # Step 3: Copy kernel
 Write-Host "`n[3/5] Copying kernel..." -ForegroundColor Yellow
 Copy-Item $KernelBuild $BootKernel -Force
 
+if (!(Test-Path $BootKernel)) {
+    throw "Kernel copy failed."
+}
 
 # Step 4: Rebuild ISO
 Write-Host "`n[4/5] Creating bootable ISO..." -ForegroundColor Yellow
@@ -53,6 +61,17 @@ if ($LASTEXITCODE -ne 0) {
     throw "ISO creation failed."
 }
 
+# Verify ISO
+if (!(Test-Path $IsoPath)) {
+    throw "ISO file was not created."
+}
+
+if ((Get-Item $IsoPath).Length -eq 0) {
+    throw "ISO file is empty."
+}
+
+Write-Host "`nISO verified successfully." -ForegroundColor Green
+
 # Step 5: Launch QEMU
 Write-Host "`n[5/5] Launching NoExiOS in QEMU..." -ForegroundColor Green
 
@@ -67,4 +86,9 @@ qemu-system-x86_64 `
     -no-reboot `
     -no-shutdown
 
-Write-Host "`nNoExiOS QEMU session closed." -ForegroundColor Cyan
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "QEMU exited with code $LASTEXITCODE" -ForegroundColor Red
+}
+else {
+    Write-Host "`nQEMU session closed." -ForegroundColor Cyan
+}

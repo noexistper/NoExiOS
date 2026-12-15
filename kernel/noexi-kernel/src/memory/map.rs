@@ -1,4 +1,3 @@
-
 use limine::memmap;
 
 /// Inspect the physical memory map supplied by Limine.

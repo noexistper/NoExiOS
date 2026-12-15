@@ -1,30 +1,21 @@
-
 #![no_std]
 #![no_main]
 
+mod boot;
 mod graphics;
 mod input;
-mod boot;
-mod logging;
 mod kernel;
+mod logging;
 mod memory;
 
-use core::{
-    arch::asm,
-    panic::PanicInfo,
-};
+use core::{arch::asm, panic::PanicInfo};
 
 use crate::memory::regions::RegionListError;
 
 use limine::{
-    BaseRevision,
-    RequestsEndMarker,
-    RequestsStartMarker,
+    BaseRevision, RequestsEndMarker, RequestsStartMarker,
     request::{
-        BootloaderInfoRequest,
-        ExecutableAddressRequest,
-        FramebufferRequest,
-        HhdmRequest,
+        BootloaderInfoRequest, ExecutableAddressRequest, FramebufferRequest, HhdmRequest,
         MemmapRequest,
     },
 };
@@ -123,43 +114,35 @@ pub(crate) fn serial_write_u64(mut value: u64) {
 
 #[used]
 #[unsafe(link_section = ".requests_start")]
-static REQUESTS_START: RequestsStartMarker =
-    RequestsStartMarker::new();
+static REQUESTS_START: RequestsStartMarker = RequestsStartMarker::new();
 
 #[used]
 #[unsafe(link_section = ".requests")]
-static BASE_REVISION: BaseRevision =
-    BaseRevision::new();
+static BASE_REVISION: BaseRevision = BaseRevision::new();
 
 #[used]
 #[unsafe(link_section = ".requests")]
-static BOOTLOADER_INFO: BootloaderInfoRequest =
-    BootloaderInfoRequest::new();
+static BOOTLOADER_INFO: BootloaderInfoRequest = BootloaderInfoRequest::new();
 
 #[used]
 #[unsafe(link_section = ".requests")]
-pub(crate) static MEMORY_MAP: MemmapRequest =
-    MemmapRequest::new();
+pub(crate) static MEMORY_MAP: MemmapRequest = MemmapRequest::new();
 
 #[used]
 #[unsafe(link_section = ".requests")]
-pub(crate) static HHDM: HhdmRequest =
-    HhdmRequest::new();
+pub(crate) static HHDM: HhdmRequest = HhdmRequest::new();
 
 #[used]
 #[unsafe(link_section = ".requests")]
-static EXECUTABLE_ADDRESS: ExecutableAddressRequest =
-    ExecutableAddressRequest::new();
+static EXECUTABLE_ADDRESS: ExecutableAddressRequest = ExecutableAddressRequest::new();
 
 #[used]
 #[unsafe(link_section = ".requests")]
-static FRAMEBUFFER: FramebufferRequest =
-    FramebufferRequest::new();
+static FRAMEBUFFER: FramebufferRequest = FramebufferRequest::new();
 
 #[used]
 #[unsafe(link_section = ".requests_end")]
-static REQUESTS_END: RequestsEndMarker =
-    RequestsEndMarker::new();
+static REQUESTS_END: RequestsEndMarker = RequestsEndMarker::new();
 
 // ==========================================
 // KERNEL ENTRY POINT
@@ -200,13 +183,11 @@ fn kernel_main() -> ! {
     serial_write("\n");
 
     serial_write("Request accepted: ");
-    serial_write(
-        if BASE_REVISION.is_supported() {
-            "YES\n"
-        } else {
-            "NO\n"
-        }
-    );
+    serial_write(if BASE_REVISION.is_supported() {
+        "YES\n"
+    } else {
+        "NO\n"
+    });
 
     match BASE_REVISION.actual_revision() {
         Some(revision) => {
@@ -312,7 +293,6 @@ fn kernel_main() -> ! {
         }
     }
 
-
     // ======================================
     // NAMA COMPACT PAGE MAP
     // ======================================
@@ -339,19 +319,18 @@ fn kernel_main() -> ! {
 
     let total_pages = page_map.total_pages();
 
-    let bitmap_bytes =
-        match memory::bitmap::Bitmap::required_bytes(total_pages) {
-            Some(bytes) => bytes,
-            None => {
-                serial_write("ERROR: Bitmap size calculation failed.\n");
+    let bitmap_bytes = match memory::bitmap::Bitmap::required_bytes(total_pages) {
+        Some(bytes) => bytes,
+        None => {
+            serial_write("ERROR: Bitmap size calculation failed.\n");
 
-                loop {
-                    unsafe {
-                        core::arch::asm!("hlt");
-                    }
+            loop {
+                unsafe {
+                    core::arch::asm!("hlt");
                 }
             }
-        };
+        }
+    };
 
     serial_write("Total allocatable pages: ");
     serial_write_u64(total_pages);
@@ -364,7 +343,6 @@ fn kernel_main() -> ! {
     serial_write("Required bitmap storage (KiB): ");
     serial_write_u64((bitmap_bytes as u64 + 1023) / 1024);
     serial_write("\n");
-
 
     // ======================================
     // NAMA BOOTSTRAP BITMAP
@@ -384,35 +362,32 @@ fn kernel_main() -> ! {
         }
     }
 
-    let mut bootstrap_bitmap =
-        match memory::bootstrap::initialize(total_pages) {
-            Ok(bitmap) => {
-                serial_write("STATUS: INITIALISED\n");
+    let mut bootstrap_bitmap = match memory::bootstrap::initialize(total_pages) {
+        Ok(bitmap) => {
+            serial_write("STATUS: INITIALISED\n");
 
-                serial_write("Bootstrap bitmap capacity (bytes): ");
-                serial_write_u64(
-                    memory::bootstrap::BOOTSTRAP_BITMAP_CAPACITY_BYTES as u64
-                );
-                serial_write("\n");
+            serial_write("Bootstrap bitmap capacity (bytes): ");
+            serial_write_u64(memory::bootstrap::BOOTSTRAP_BITMAP_CAPACITY_BYTES as u64);
+            serial_write("\n");
 
-                serial_write("Pages tracked: ");
-                serial_write_u64(bitmap.page_count() as u64);
-                serial_write("\n");
+            serial_write("Pages tracked: ");
+            serial_write_u64(bitmap.page_count() as u64);
+            serial_write("\n");
 
-                bitmap
-            }
+            bitmap
+        }
 
-            Err(_) => {
-                serial_write("STATUS: FAILED\n");
-                serial_write("ERROR: Bootstrap bitmap initialisation failed.\n");
+        Err(_) => {
+            serial_write("STATUS: FAILED\n");
+            serial_write("ERROR: Bootstrap bitmap initialisation failed.\n");
 
-                loop {
-                    unsafe {
-                        core::arch::asm!("hlt");
-                    }
+            loop {
+                unsafe {
+                    core::arch::asm!("hlt");
                 }
             }
-        };
+        }
+    };
 
     // ======================================
     // NAMA INITIAL FREE-PAGE DISCOVERY
@@ -424,33 +399,31 @@ fn kernel_main() -> ! {
     let mut reserved_pages = 0u64;
 
     for page_index in 0..total_pages {
-        let physical_address =
-            match page_map.index_to_physical(page_index) {
-                Some(address) => address,
-                None => {
-                    serial_write("ERROR: Page index translation failed.\n");
+        let physical_address = match page_map.index_to_physical(page_index) {
+            Some(address) => address,
+            None => {
+                serial_write("ERROR: Page index translation failed.\n");
 
-                    loop {
-                        unsafe {
-                            core::arch::asm!("hlt");
-                        }
+                loop {
+                    unsafe {
+                        core::arch::asm!("hlt");
                     }
                 }
-            };
+            }
+        };
 
-        let is_reserved =
-            match reservations.is_page_reserved(physical_address) {
-                Ok(result) => result,
-                Err(_) => {
-                    serial_write("ERROR: Reservation check failed.\n");
+        let is_reserved = match reservations.is_page_reserved(physical_address) {
+            Ok(result) => result,
+            Err(_) => {
+                serial_write("ERROR: Reservation check failed.\n");
 
-                    loop {
-                        unsafe {
-                            core::arch::asm!("hlt");
-                        }
+                loop {
+                    unsafe {
+                        core::arch::asm!("hlt");
                     }
                 }
-            };
+            }
+        };
 
         if is_reserved {
             reserved_pages += 1;
@@ -499,7 +472,6 @@ fn kernel_main() -> ! {
     serial_write("Bitmap storage used (bytes): ");
     serial_write_u64(bootstrap_bitmap.storage_size() as u64);
     serial_write("\n");
-
 
     // ======================================
     // NAMA BOOTSTRAP BITMAP VERIFICATION
@@ -560,9 +532,7 @@ fn kernel_main() -> ! {
     serial_write_u64(verified_reserved_pages);
     serial_write("\n");
 
-    if verified_free_pages != free_pages
-        || verified_reserved_pages != reserved_pages
-    {
+    if verified_free_pages != free_pages || verified_reserved_pages != reserved_pages {
         serial_write("STATUS: FAILED\n");
         serial_write("ERROR: Bitmap count mismatch detected.\n");
 
@@ -575,7 +545,6 @@ fn kernel_main() -> ! {
 
     serial_write("STATUS: PASSED\n");
     serial_write("Bitmap contents match discovery results.\n");
-
 
     // ======================================
     // NAMA PERMANENT BITMAP CANDIDATE SEARCH
@@ -601,14 +570,26 @@ fn kernel_main() -> ! {
     serial_write_u64(required_bitmap_pages);
     serial_write("\n");
 
-    let candidate_address = match page_map.find_contiguous_free_pages(
-        &bootstrap_bitmap,
-        required_bitmap_pages,
-    ) {
-        Some(address) => address,
-        None => {
+    let candidate_address =
+        match page_map.find_contiguous_free_pages(&bootstrap_bitmap, required_bitmap_pages) {
+            Some(address) => address,
+            None => {
+                serial_write("STATUS: FAILED\n");
+                serial_write("ERROR: No suitable contiguous memory found.\n");
+
+                loop {
+                    unsafe {
+                        core::arch::asm!("hlt");
+                    }
+                }
+            }
+        };
+
+    let candidate_size_bytes = match required_bitmap_pages.checked_mul(memory::regions::PAGE_SIZE) {
+        Some(size) if size > 0 => size,
+        _ => {
             serial_write("STATUS: FAILED\n");
-            serial_write("ERROR: No suitable contiguous memory found.\n");
+            serial_write("ERROR: Candidate reservation size overflow.\n");
 
             loop {
                 unsafe {
@@ -623,7 +604,7 @@ fn kernel_main() -> ! {
     serial_write("\n");
 
     serial_write("Candidate size (bytes): ");
-    serial_write_u64(required_bitmap_pages * 4096);
+    serial_write_u64(candidate_size_bytes);
     serial_write("\n");
 
     serial_write("STATUS: CANDIDATE FOUND\n");
@@ -807,22 +788,6 @@ fn kernel_main() -> ! {
     // PASS 4: Record the verified physical range in ReservationList.
     // This is metadata bookkeeping only; physical RAM is not accessed here.
 
-    let candidate_size_bytes = match required_bitmap_pages
-        .checked_mul(memory::regions::PAGE_SIZE)
-    {
-        Some(size) if size > 0 => size,
-        _ => {
-            serial_write("STATUS: FAILED\n");
-            serial_write("ERROR: Candidate reservation size overflow.\n");
-
-            loop {
-                unsafe {
-                    core::arch::asm!("hlt");
-                }
-            }
-        }
-    };
-
     if reservations
         .add(
             candidate_address,
@@ -858,7 +823,6 @@ fn kernel_main() -> ! {
     serial_write_u64(reservations.len() as u64);
     serial_write("\n");
 
-
     // ======================================
     // NAMA RESERVATION-AWARE VERIFICATION
     // ======================================
@@ -868,19 +832,36 @@ fn kernel_main() -> ! {
     // PASS 1: Verify that the registered reservation
     // matches the permanent bitmap candidate.
 
-    let registered = match reservations.get(0) {
-        Some(entry) => entry,
-        None => {
-            serial_write("STATUS: FAILED\n");
-            serial_write("ERROR: Bitmap reservation entry missing.\n");
+    // Verify that exactly one reservation is registered for the bitmap.
+    let bitmap_reservation_count =
+        reservations.count_by_reason(memory::reservations::ReservationReason::Bitmap);
 
-            loop {
-                unsafe {
-                    core::arch::asm!("hlt");
-                }
+    if bitmap_reservation_count != 1 {
+        serial_write("STATUS: FAILED\n");
+        serial_write("ERROR: Expected exactly one bitmap reservation.\n");
+
+        loop {
+            unsafe {
+                core::arch::asm!("hlt");
             }
         }
-    };
+    }
+
+    // Retrieve the reservation by its reason, not by its list position.
+    let registered =
+        match reservations.find_by_reason(memory::reservations::ReservationReason::Bitmap) {
+            Some(entry) => entry,
+            None => {
+                serial_write("STATUS: FAILED\n");
+                serial_write("ERROR: Bitmap reservation entry missing.\n");
+
+                loop {
+                    unsafe {
+                        core::arch::asm!("hlt");
+                    }
+                }
+            }
+        };
 
     let expected_end = match candidate_address.checked_add(candidate_size_bytes) {
         Some(end) => end,
@@ -898,7 +879,7 @@ fn kernel_main() -> ! {
 
     if registered.start != candidate_address
         || registered.end != expected_end
-        || reservations.len() != 1
+        || registered.reason != memory::reservations::ReservationReason::Bitmap
     {
         serial_write("STATUS: FAILED\n");
         serial_write("ERROR: Reservation range mismatch.\n");
@@ -956,9 +937,7 @@ fn kernel_main() -> ! {
         }
     }
 
-    if reservation_check_failed
-        || verified_reservation_pages != required_bitmap_pages
-    {
+    if reservation_check_failed || verified_reservation_pages != required_bitmap_pages {
         serial_write("STATUS: FAILED\n");
         serial_write("ERROR: Reservation and bitmap do not match.\n");
 
@@ -979,7 +958,6 @@ fn kernel_main() -> ! {
 
     serial_write("STATUS: PASSED\n");
     serial_write("ReservationList matches bootstrap bitmap.\n");
-
 
     // ======================================
     // NAMA HHDM ADDRESS VALIDATION
@@ -1010,25 +988,24 @@ fn kernel_main() -> ! {
 
     // Validate the complete permanent bitmap candidate range.
     // This calculates an address only. It does not access memory.
-    let candidate_virtual_address =
-        match memory::hhdm::physical_range_to_virtual(
-            &region_list,
-            hhdm_offset,
-            candidate_address,
-            candidate_size_bytes,
-        ) {
-            Some(address) => address,
-            None => {
-                serial_write("STATUS: FAILED\n");
-                serial_write("ERROR: HHDM candidate validation failed.\n");
+    let candidate_virtual_address = match memory::hhdm::physical_range_to_virtual(
+        &region_list,
+        hhdm_offset,
+        candidate_address,
+        candidate_size_bytes,
+    ) {
+        Some(address) => address,
+        None => {
+            serial_write("STATUS: FAILED\n");
+            serial_write("ERROR: HHDM candidate validation failed.\n");
 
-                loop {
-                    unsafe {
-                        core::arch::asm!("hlt");
-                    }
+            loop {
+                unsafe {
+                    core::arch::asm!("hlt");
                 }
             }
-        };
+        }
+    };
 
     serial_write("Candidate physical address: ");
     serial_write_u64(candidate_address);
@@ -1043,9 +1020,694 @@ fn kernel_main() -> ! {
     serial_write(" bytes\n");
 
     serial_write("STATUS: PASSED\n");
+    // ======================================
+    // STAGE 9.6 — SAFE QEMU CHECKPOINT
+    // ======================================
+
+    #[cfg(feature = "stage-96-boot-check")]
+    {
+        serial_write("\nNAMA STAGE 9.6 BOOT CHECKPOINT\n");
+        serial_write("STATUS: PASSED\n");
+        serial_write("Memory map validation: PASSED\n");
+        serial_write("PageMap validation: PASSED\n");
+        serial_write("Bootstrap bitmap verification: PASSED\n");
+        serial_write("Reservation verification: PASSED\n");
+        serial_write("HHDM range validation: PASSED\n");
+        serial_write("Permanent bitmap initialisation: NOT EXECUTED\n");
+        serial_write("Stage 10 has not started.\n");
+
+        loop {
+            unsafe {
+                core::arch::asm!("hlt");
+            }
+        }
+    }
     serial_write("Complete candidate range passed HHDM validation.\n");
     serial_write("Physical memory contents remain unchanged.\n");
 
+    // ======================================
+    // NAMA PERMANENT BITMAP INITIALISATION
+    // ======================================
+
+    serial_write("\nNAMA PERMANENT BITMAP INITIALISATION\n");
+    serial_write("WARNING: The next operation writes to the reserved HHDM range.\n");
+
+    // SAFETY CONDITIONS established above:
+    // - The candidate range belongs to one usable memory region.
+    // - Every candidate page is marked used in the bootstrap bitmap.
+    // - The complete range is recorded in ReservationList.
+    // - The HHDM address calculation validated the complete range.
+    // - The kernel is still in its single-core bootstrap phase.
+    //
+    // permanent::initialize creates a mutable HHDM slice, initialises
+    // the permanent bitmap storage, copies the bootstrap state, and
+    // verifies every tracked page before returning the new bitmap.
+    let permanent_bitmap = match unsafe {
+        memory::permanent::initialize(
+            &region_list,
+            &page_map,
+            &reservations,
+            hhdm_offset,
+            candidate_address,
+            candidate_size_bytes,
+            total_pages,
+            &bootstrap_bitmap,
+        )
+    } {
+        Ok(bitmap) => {
+            serial_write("STATUS: INITIALISED\n");
+            bitmap
+        }
+        Err(_) => {
+            serial_write("STATUS: FAILED\n");
+            serial_write("ERROR: Permanent bitmap initialisation failed.\n");
+
+            loop {
+                unsafe {
+                    core::arch::asm!("hlt");
+                }
+            }
+        }
+    };
+
+    serial_write("Permanent bitmap pages tracked: ");
+    serial_write_u64(permanent_bitmap.page_count() as u64);
+    serial_write("\n");
+
+    serial_write("Permanent bitmap storage used (bytes): ");
+    serial_write_u64(permanent_bitmap.storage_size() as u64);
+    serial_write("\n");
+
+    serial_write("STATUS: PASSED\n");
+    serial_write("Permanent bitmap copied and verified.\n");
+
+    // ======================================
+    // NAMA BOOTSTRAP-TO-PERMANENT HANDOVER
+    // ======================================
+
+    serial_write("\nNAMA BITMAP HANDOVER\n");
+
+    // Keep the bootstrap bitmap intact while validating the permanent
+    // bitmap once more at the handover boundary.
+    let mut active_bitmap = permanent_bitmap;
+
+    if active_bitmap.page_count() as u64 != total_pages {
+        serial_write("STATUS: FAILED\n");
+        serial_write("ERROR: Active bitmap page count mismatch.\n");
+
+        loop {
+            unsafe {
+                core::arch::asm!("hlt");
+            }
+        }
+    }
+
+    let mut handover_free_pages = 0u64;
+    let mut handover_reserved_pages = 0u64;
+    let mut handover_failed = false;
+
+    for page_index in 0..total_pages {
+        let index = match usize::try_from(page_index) {
+            Ok(value) => value,
+            Err(_) => {
+                handover_failed = true;
+                break;
+            }
+        };
+
+        let bootstrap_free = match bootstrap_bitmap.is_free(index) {
+            Ok(value) => value,
+            Err(_) => {
+                handover_failed = true;
+                break;
+            }
+        };
+
+        let permanent_free = match active_bitmap.is_free(index) {
+            Ok(value) => value,
+            Err(_) => {
+                handover_failed = true;
+                break;
+            }
+        };
+
+        if bootstrap_free != permanent_free {
+            handover_failed = true;
+            break;
+        }
+
+        if permanent_free {
+            handover_free_pages += 1;
+        } else {
+            handover_reserved_pages += 1;
+        }
+    }
+
+    let handover_total_pages = handover_free_pages.checked_add(handover_reserved_pages);
+
+    if handover_failed || handover_total_pages != Some(total_pages) {
+        serial_write("STATUS: FAILED\n");
+        serial_write("ERROR: Bootstrap/permanent handover verification failed.\n");
+
+        loop {
+            unsafe {
+                core::arch::asm!("hlt");
+            }
+        }
+    }
+
+    serial_write("Pages checked: ");
+    serial_write_u64(total_pages);
+    serial_write("\n");
+
+    serial_write("Verified free pages: ");
+    serial_write_u64(handover_free_pages);
+    serial_write("\n");
+
+    serial_write("Verified reserved pages: ");
+    serial_write_u64(handover_reserved_pages);
+    serial_write("\n");
+
+    // From this point onward, the kernel's active bitmap handle is the
+    // permanent HHDM-backed bitmap. The bootstrap bitmap remains intact
+    // as a safety reference until a later allocator owner takes over.
+    serial_write("ACTIVE BITMAP: PERMANENT\n");
+    serial_write("STATUS: PASSED\n");
+    serial_write("Bootstrap bitmap retained for transition safety.\n");
+
+    // ======================================
+    // NAMA PHYSICAL PAGE ALLOCATOR TEST
+    // ======================================
+
+    serial_write("\nNAMA PHYSICAL PAGE ALLOCATOR\n");
+
+    {
+        let mut allocator = match memory::allocator::PhysicalPageAllocator::new(
+            &page_map,
+            &reservations,
+            &mut active_bitmap,
+        ) {
+            Ok(value) => value,
+            Err(_) => {
+                serial_write("STATUS: FAILED\n");
+                serial_write("ERROR: Physical allocator initialisation failed.\n");
+
+                loop {
+                    unsafe {
+                        core::arch::asm!("hlt");
+                    }
+                }
+            }
+        };
+
+        // Record the initial number of free pages.
+        let free_before = match allocator.free_pages() {
+            Ok(value) => value,
+            Err(_) => {
+                serial_write("ERROR: Could not read initial free-page count.\n");
+
+                loop {
+                    unsafe {
+                        core::arch::asm!("hlt");
+                    }
+                }
+            }
+        };
+
+        serial_write("Initial free pages: ");
+        serial_write_u64(free_before);
+        serial_write("\n");
+
+        // Allocate exactly one physical page.
+        let allocated_address = match allocator.allocate_page() {
+            Ok(address) => address,
+            Err(_) => {
+                serial_write("STATUS: FAILED\n");
+                serial_write("ERROR: Physical page allocation failed.\n");
+
+                loop {
+                    unsafe {
+                        core::arch::asm!("hlt");
+                    }
+                }
+            }
+        };
+
+        serial_write("Allocated physical address: ");
+        serial_write_u64(allocated_address);
+        serial_write("\n");
+
+        // Release the same page.
+        if allocator.free_page(allocated_address).is_err() {
+            serial_write("STATUS: FAILED\n");
+            serial_write("ERROR: Physical page release failed.\n");
+
+            loop {
+                unsafe {
+                    core::arch::asm!("hlt");
+                }
+            }
+        }
+
+        serial_write("Page successfully released.\n");
+
+        // Verify that the original free-page count was restored.
+        let free_after = match allocator.free_pages() {
+            Ok(value) => value,
+            Err(_) => {
+                serial_write("ERROR: Could not read final free-page count.\n");
+
+                loop {
+                    unsafe {
+                        core::arch::asm!("hlt");
+                    }
+                }
+            }
+        };
+
+        serial_write("Final free pages: ");
+        serial_write_u64(free_after);
+        serial_write("\n");
+
+        if free_after != free_before {
+            serial_write("STATUS: FAILED\n");
+            serial_write("ERROR: Free-page count was not restored.\n");
+
+            loop {
+                unsafe {
+                    core::arch::asm!("hlt");
+                }
+            }
+        }
+
+        serial_write("STATUS: PASSED\n");
+        serial_write("One-page allocation and release verified.\n");
+    }
+
+    // ======================================
+    // NAMA MANAGED BUDDY ALLOCATOR RUNTIME TEST
+    // ======================================
+
+    serial_write("\nNAMA MANAGED BUDDY ALLOCATOR\n");
+
+    {
+        let mut buddy = match memory::buddy::BuddyAllocator::new(
+            &region_list,
+            &page_map,
+            &reservations,
+            &mut active_bitmap,
+            hhdm_offset,
+        ) {
+            Ok(value) => value,
+            Err(_) => {
+                serial_write("STATUS: FAILED\n");
+                serial_write("ERROR: Buddy allocator construction failed.\n");
+                loop {
+                    unsafe {
+                        core::arch::asm!("hlt");
+                    }
+                }
+            }
+        };
+
+        if buddy.initialize().is_err() {
+            serial_write("STATUS: FAILED\n");
+            serial_write("ERROR: Buddy allocator initialization failed.\n");
+            loop {
+                unsafe {
+                    core::arch::asm!("hlt");
+                }
+            }
+        }
+
+        serial_write("STATUS: BUDDY INITIALISED\n");
+
+        // Fixed-capacity metadata storage; this does not use the heap.
+        let mut ownership_registry = memory::ownership::OwnershipRegistry::<32>::new();
+
+        let mut managed = memory::managed::ManagedBuddy::new(&mut buddy, &mut ownership_registry);
+
+        let free_before = match managed.free_pages() {
+            Ok(value) => value,
+            Err(_) => {
+                serial_write("STATUS: FAILED\n");
+                serial_write("ERROR: Initial free-page count failed.\n");
+                loop {
+                    unsafe {
+                        core::arch::asm!("hlt");
+                    }
+                }
+            }
+        };
+
+        serial_write("Initial free pages: ");
+        serial_write_u64(free_before);
+        serial_write("\n");
+
+        // Allocate one page for the kernel.
+        let kernel_allocation = match managed.allocate(
+            0,
+            memory::ownership::MemoryOwner::Kernel,
+            memory::ownership::MemoryPurpose::KernelStack,
+        ) {
+            Ok(record) => record,
+            Err(_) => {
+                serial_write("STATUS: FAILED\n");
+                serial_write("ERROR: Managed order-0 allocation failed.\n");
+                loop {
+                    unsafe {
+                        core::arch::asm!("hlt");
+                    }
+                }
+            }
+        };
+
+        serial_write("Kernel allocation ID: ");
+        serial_write_u64(kernel_allocation.id);
+        serial_write("\n");
+
+        serial_write("Kernel allocation address: ");
+        serial_write_u64(kernel_allocation.physical_address);
+        serial_write("\n");
+
+        if kernel_allocation.order != 0
+            || kernel_allocation.owner != memory::ownership::MemoryOwner::Kernel
+            || kernel_allocation.purpose != memory::ownership::MemoryPurpose::KernelStack
+        {
+            serial_write("STATUS: FAILED\n");
+            serial_write("ERROR: Kernel allocation metadata mismatch.\n");
+            loop {
+                unsafe {
+                    core::arch::asm!("hlt");
+                }
+            }
+        }
+
+        // Allocate a two-page block for process 1.
+        let process_allocation = match managed.allocate(
+            1,
+            memory::ownership::MemoryOwner::Process(1),
+            memory::ownership::MemoryPurpose::UserMemory,
+        ) {
+            Ok(record) => record,
+            Err(_) => {
+                serial_write("STATUS: FAILED\n");
+                serial_write("ERROR: Managed order-1 allocation failed.\n");
+                loop {
+                    unsafe {
+                        core::arch::asm!("hlt");
+                    }
+                }
+            }
+        };
+
+        serial_write("Process allocation ID: ");
+        serial_write_u64(process_allocation.id);
+        serial_write("\n");
+
+        serial_write("Process allocation address: ");
+        serial_write_u64(process_allocation.physical_address);
+        serial_write("\n");
+
+        if process_allocation.order != 1
+            || process_allocation.owner != memory::ownership::MemoryOwner::Process(1)
+            || process_allocation.purpose != memory::ownership::MemoryPurpose::UserMemory
+        {
+            serial_write("STATUS: FAILED\n");
+            serial_write("ERROR: Process allocation metadata mismatch.\n");
+            loop {
+                unsafe {
+                    core::arch::asm!("hlt");
+                }
+            }
+        }
+
+        if managed.allocation_count() != 2 {
+            serial_write("STATUS: FAILED\n");
+            serial_write("ERROR: Ownership record count mismatch.\n");
+            loop {
+                unsafe {
+                    core::arch::asm!("hlt");
+                }
+            }
+        }
+
+        serial_write("Ownership records registered: ");
+        serial_write_u64(managed.allocation_count() as u64);
+        serial_write("\n");
+
+        // ======================================
+        // NAMA STAGE 7: LIVE MEMORY STATISTICS
+        // ======================================
+
+        serial_write("\nNAMA MEMORY STATISTICS\n");
+
+        let memory_stats = match managed.stats() {
+            Ok(stats) => stats,
+            Err(_) => {
+                serial_write("STATUS: FAILED\n");
+                serial_write("ERROR: Could not collect memory statistics.\n");
+                loop {
+                    unsafe {
+                        core::arch::asm!("hlt");
+                    }
+                }
+            }
+        };
+
+        serial_write("Free physical pages: ");
+        serial_write_u64(memory_stats.free_pages);
+        serial_write("\n");
+
+        serial_write("Free physical bytes: ");
+        serial_write_u64(memory_stats.free_pages * memory::regions::PAGE_SIZE);
+        serial_write("\n");
+
+        serial_write("Tracked allocated pages: ");
+        serial_write_u64(memory_stats.allocated_pages);
+        serial_write("\n");
+
+        serial_write("Tracked allocated bytes: ");
+        serial_write_u64(memory_stats.allocated_pages * memory::regions::PAGE_SIZE);
+        serial_write("\n");
+
+        serial_write("Active ownership records: ");
+        serial_write_u64(memory_stats.allocation_count as u64);
+        serial_write("\n");
+
+        serial_write("Available ownership slots: ");
+        serial_write_u64(memory_stats.available_records as u64);
+        serial_write("\n");
+
+        serial_write("Free Buddy blocks: ");
+        serial_write_u64(memory_stats.free_blocks);
+        serial_write("\n");
+
+        match memory_stats.largest_free_order {
+            Some(order) => {
+                serial_write("Largest free Buddy order: ");
+                serial_write_u64(order as u64);
+                serial_write(" (pages: ");
+                serial_write_u64(1u64 << order);
+                serial_write(")\n");
+                serial_write("Largest free block bytes: ");
+                serial_write_u64((1u64 << order) * memory::regions::PAGE_SIZE);
+                serial_write("\n");
+            }
+            None => serial_write("Largest free Buddy block: NONE\n"),
+        }
+
+        serial_write("Free block histogram (order: blocks):\n");
+        for order in 0..=memory::buddy::MAX_ORDER {
+            let blocks = memory_stats.free_blocks_by_order[order];
+            if blocks != 0 {
+                serial_write("  ");
+                serial_write_u64(order as u64);
+                serial_write(": ");
+                serial_write_u64(blocks);
+                serial_write("\n");
+            }
+        }
+
+        serial_write("Active allocation ownership details:\n");
+        for record in managed.allocation_records() {
+            serial_write("  ID=");
+            serial_write_u64(record.id);
+            serial_write(" ADDRESS=");
+            serial_write_u64(record.physical_address);
+            serial_write(" ORDER=");
+            serial_write_u64(record.order as u64);
+            serial_write(" PAGES=");
+            serial_write_u64(record.page_count().unwrap_or(0));
+            serial_write("\n");
+        }
+
+        // The live snapshot must account for both known managed allocations.
+        if memory_stats.allocation_count != 2
+            || memory_stats.allocated_pages != 3
+            || memory_stats.free_pages + memory_stats.allocated_pages != free_before
+        {
+            serial_write("STATUS: FAILED\n");
+            serial_write("ERROR: Memory statistics do not match live allocations.\n");
+            loop {
+                unsafe {
+                    core::arch::asm!("hlt");
+                }
+            }
+        }
+
+        serial_write("STATUS: PASSED\n");
+        serial_write("Buddy histogram and ownership statistics verified.\n");
+
+        // A different owner must not be allowed to release the kernel block.
+        let wrong_owner_result = managed.release(
+            kernel_allocation.id,
+            kernel_allocation.physical_address,
+            memory::ownership::MemoryOwner::Driver(1),
+        );
+
+        match wrong_owner_result {
+            Err(memory::managed::ManagedAllocationError::Ownership(
+                memory::ownership::OwnershipError::OwnerMismatch,
+            )) => {}
+            _ => {
+                serial_write("STATUS: FAILED\n");
+                serial_write("ERROR: Incorrect owner was not rejected.\n");
+                loop {
+                    unsafe {
+                        core::arch::asm!("hlt");
+                    }
+                }
+            }
+        }
+
+        if managed.allocation_count() != 2 {
+            serial_write("STATUS: FAILED\n");
+            serial_write("ERROR: Wrong-owner attempt changed registry.\n");
+            loop {
+                unsafe {
+                    core::arch::asm!("hlt");
+                }
+            }
+        }
+
+        serial_write("STATUS: WRONG OWNER REJECTED\n");
+
+        // Release the process allocation.
+        if managed
+            .release(
+                process_allocation.id,
+                process_allocation.physical_address,
+                memory::ownership::MemoryOwner::Process(1),
+            )
+            .is_err()
+        {
+            serial_write("STATUS: FAILED\n");
+            serial_write("ERROR: Process allocation release failed.\n");
+            loop {
+                unsafe {
+                    core::arch::asm!("hlt");
+                }
+            }
+        }
+
+        // Release the kernel allocation.
+        if managed
+            .release(
+                kernel_allocation.id,
+                kernel_allocation.physical_address,
+                memory::ownership::MemoryOwner::Kernel,
+            )
+            .is_err()
+        {
+            serial_write("STATUS: FAILED\n");
+            serial_write("ERROR: Kernel allocation release failed.\n");
+            loop {
+                unsafe {
+                    core::arch::asm!("hlt");
+                }
+            }
+        }
+
+        serial_write("Both managed allocations released.\n");
+
+        if managed.allocation_count() != 0 {
+            serial_write("STATUS: FAILED\n");
+            serial_write("ERROR: Ownership registry is not empty.\n");
+            loop {
+                unsafe {
+                    core::arch::asm!("hlt");
+                }
+            }
+        }
+
+        let free_after = match managed.free_pages() {
+            Ok(value) => value,
+            Err(_) => {
+                serial_write("STATUS: FAILED\n");
+                serial_write("ERROR: Final free-page count failed.\n");
+                loop {
+                    unsafe {
+                        core::arch::asm!("hlt");
+                    }
+                }
+            }
+        };
+
+        serial_write("Final free pages: ");
+        serial_write_u64(free_after);
+        serial_write("\n");
+
+        if free_after != free_before {
+            serial_write("STATUS: FAILED\n");
+            serial_write("ERROR: Physical pages were not restored.\n");
+            loop {
+                unsafe {
+                    core::arch::asm!("hlt");
+                }
+            }
+        }
+
+        serial_write("Ownership records remaining: ");
+        serial_write_u64(managed.allocation_count() as u64);
+        serial_write("\n");
+
+        let final_stats = match managed.stats() {
+            Ok(stats) => stats,
+            Err(_) => {
+                serial_write("STATUS: FAILED\n");
+                serial_write("ERROR: Final memory statistics failed.\n");
+                loop {
+                    unsafe {
+                        core::arch::asm!("hlt");
+                    }
+                }
+            }
+        };
+
+        if final_stats.allocated_pages != 0
+            || final_stats.allocation_count != 0
+            || final_stats.free_pages != free_before
+        {
+            serial_write("STATUS: FAILED\n");
+            serial_write("ERROR: Final memory statistics are inconsistent.\n");
+            loop {
+                unsafe {
+                    core::arch::asm!("hlt");
+                }
+            }
+        }
+
+        serial_write("Final tracked allocated pages: ");
+        serial_write_u64(final_stats.allocated_pages);
+        serial_write("\n");
+        serial_write("Final free pages verified: ");
+        serial_write_u64(final_stats.free_pages);
+        serial_write("\n");
+
+        serial_write("STATUS: PASSED\n");
+        serial_write("Managed allocation, ownership validation and release verified.\n");
+    }
 
     serial_write("\nNAMA REGION COLLECTION\n");
     serial_write("Regions retained: ");
@@ -1074,17 +1736,18 @@ fn kernel_main() -> ! {
             serial_write(if region.is_allocatable() { "YES" } else { "NO" });
 
             serial_write(" PAGE ALIGNED: ");
-            serial_write(if region.is_page_aligned() { "YES" } else { "NO" });
-
+            serial_write(if region.is_page_aligned() {
+                "YES"
+            } else {
+                "NO"
+            });
 
             serial_write("\n");
         }
     }
 
     serial_write("Collection capacity: ");
-    serial_write_u64(
-        memory::regions::MAX_MEMORY_REGIONS as u64
-    );
+    serial_write_u64(memory::regions::MAX_MEMORY_REGIONS as u64);
     serial_write("\n");
 
     // Retrieve framebuffer response.
@@ -1114,17 +1777,16 @@ fn kernel_main() -> ! {
     };
 
     // Initialise framebuffer writer.
-    let mut display =
-        match graphics::framebuffer::FramebufferWriter::new(framebuffer) {
-            Some(display) => display,
-            None => {
-                serial_write("ERROR: Unsupported framebuffer format.\n");
+    let mut display = match graphics::framebuffer::FramebufferWriter::new(framebuffer) {
+        Some(display) => display,
+        None => {
+            serial_write("ERROR: Unsupported framebuffer format.\n");
 
-                loop {
-                    core::hint::spin_loop();
-                }
+            loop {
+                core::hint::spin_loop();
             }
-        };
+        }
+    };
 
     // ======================================
     // DISPLAY INFORMATION
@@ -1165,10 +1827,7 @@ fn kernel_main() -> ! {
     let mut extended = false;
 
     // Draw main menu.
-    graphics::boot_screen::BootScreen::draw(
-        &mut display,
-        main_selected,
-    );
+    graphics::boot_screen::BootScreen::draw(&mut display, main_selected);
 
     serial_write("\nNoExiOS Boot Manager initialised.\n");
     serial_write("Keyboard navigation enabled.\n");
@@ -1178,14 +1837,13 @@ fn kernel_main() -> ! {
     // ======================================
 
     loop {
-        let scancode =
-            match input::keyboard::read_scancode() {
-                Some(code) => code,
-                None => {
-                    core::hint::spin_loop();
-                    continue;
-                }
-            };
+        let scancode = match input::keyboard::read_scancode() {
+            Some(code) => code,
+            None => {
+                core::hint::spin_loop();
+                continue;
+            }
+        };
 
         // Extended scan-code prefix.
         if scancode == 0xE0 {
@@ -1275,15 +1933,9 @@ fn kernel_main() -> ! {
 
             // Redraw the appropriate screen.
             if advanced_menu {
-                graphics::boot_screen::BootScreen::draw_advanced(
-                    &mut display,
-                    advanced_selected,
-                );
+                graphics::boot_screen::BootScreen::draw_advanced(&mut display, advanced_selected);
             } else {
-                graphics::boot_screen::BootScreen::draw(
-                    &mut display,
-                    main_selected,
-                );
+                graphics::boot_screen::BootScreen::draw(&mut display, main_selected);
             }
 
             continue;
@@ -1306,32 +1958,30 @@ fn kernel_main() -> ! {
                 }
             }
 
-            input::keyboard::Key::Enter => {
-                match main_selected {
-                    0 => {
-                        serial_write("BOOT NOEXIOS DEFAULT SELECTED.\n");
-                        serial_write("Normal boot is not implemented yet.\n");
-                    }
-
-                    1 => {
-                        advanced_menu = true;
-                        advanced_selected = 0;
-
-                        serial_write("Opening Advanced Options.\n");
-                    }
-
-                    2 => {
-                        serial_write("SYSTEM RECOVERY SELECTED.\n");
-                        serial_write("Recovery is not implemented yet.\n");
-                    }
-
-                    3 => {
-                        serial_write("KERNEL DEBUG VERBOSE SELECTED.\n");
-                    }
-
-                    _ => {}
+            input::keyboard::Key::Enter => match main_selected {
+                0 => {
+                    serial_write("BOOT NOEXIOS DEFAULT SELECTED.\n");
+                    serial_write("Normal boot is not implemented yet.\n");
                 }
-            }
+
+                1 => {
+                    advanced_menu = true;
+                    advanced_selected = 0;
+
+                    serial_write("Opening Advanced Options.\n");
+                }
+
+                2 => {
+                    serial_write("SYSTEM RECOVERY SELECTED.\n");
+                    serial_write("Recovery is not implemented yet.\n");
+                }
+
+                3 => {
+                    serial_write("KERNEL DEBUG VERBOSE SELECTED.\n");
+                }
+
+                _ => {}
+            },
 
             input::keyboard::Key::Escape => {
                 serial_write("ESCAPE PRESSED.\n");
@@ -1342,15 +1992,9 @@ fn kernel_main() -> ! {
 
         // Redraw main menu.
         if !advanced_menu {
-            graphics::boot_screen::BootScreen::draw(
-                &mut display,
-                main_selected,
-            );
+            graphics::boot_screen::BootScreen::draw(&mut display, main_selected);
         } else {
-            graphics::boot_screen::BootScreen::draw_advanced(
-                &mut display,
-                advanced_selected,
-            );
+            graphics::boot_screen::BootScreen::draw_advanced(&mut display, advanced_selected);
         }
     }
 }
@@ -1365,6 +2009,8 @@ fn panic(_info: &PanicInfo) -> ! {
     serial_write("\nKERNEL PANIC!\n");
 
     loop {
-        unsafe { core::arch::asm!("hlt"); }
+        unsafe {
+            core::arch::asm!("hlt");
+        }
     }
 }

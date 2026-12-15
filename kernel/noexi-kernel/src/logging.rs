@@ -1,4 +1,3 @@
-
 use crate::boot::{BootConfig, BootMode};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,7 +27,11 @@ pub fn log(config: &BootConfig, level: LogLevel, message: &str) {
 }
 
 pub fn startup(config: &BootConfig) {
-    log(config, LogLevel::Info, "NoExiOS startup configuration loaded.");
+    log(
+        config,
+        LogLevel::Info,
+        "NoExiOS startup configuration loaded.",
+    );
 
     match config.mode {
         BootMode::Normal => {
@@ -37,7 +40,11 @@ pub fn startup(config: &BootConfig) {
 
         BootMode::Safe => {
             log(config, LogLevel::Info, "Safe boot mode selected.");
-            log(config, LogLevel::Warn, "Safe mode restrictions are not implemented yet.");
+            log(
+                config,
+                LogLevel::Warn,
+                "Safe mode restrictions are not implemented yet.",
+            );
         }
 
         BootMode::Verbose => {
@@ -46,9 +53,21 @@ pub fn startup(config: &BootConfig) {
             log(config, LogLevel::Debug, "Detailed kernel logging enabled.");
             log(config, LogLevel::Debug, "Architecture: x86_64.");
             log(config, LogLevel::Debug, "Bootloader: Limine.");
-            log(config, LogLevel::Debug, "Framebuffer initialisation completed.");
-            log(config, LogLevel::Debug, "Keyboard polling driver initialised.");
-            log(config, LogLevel::Debug, "Boot manager graphics initialised.");
+            log(
+                config,
+                LogLevel::Debug,
+                "Framebuffer initialisation completed.",
+            );
+            log(
+                config,
+                LogLevel::Debug,
+                "Keyboard polling driver initialised.",
+            );
+            log(
+                config,
+                LogLevel::Debug,
+                "Boot manager graphics initialised.",
+            );
             log(config, LogLevel::Debug, "Kernel event loop ready.");
         }
     }

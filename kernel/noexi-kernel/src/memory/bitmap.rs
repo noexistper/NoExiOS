@@ -1,4 +1,3 @@
-
 /// NAMA physical memory bitmap.
 ///
 /// Each bit represents one physical memory page:
@@ -32,19 +31,14 @@ impl<'a> Bitmap<'a> {
     /// Initialise a bitmap.
     ///
     /// All pages start reserved for safety.
-    pub fn new(
-        storage: &'a mut [u8],
-        page_count: u64,
-    ) -> Result<Self, BitmapError> {
-        let pages = usize::try_from(page_count)
-            .map_err(|_| BitmapError::InvalidCapacity)?;
+    pub fn new(storage: &'a mut [u8], page_count: u64) -> Result<Self, BitmapError> {
+        let pages = usize::try_from(page_count).map_err(|_| BitmapError::InvalidCapacity)?;
 
         if pages == 0 {
             return Err(BitmapError::InvalidCapacity);
         }
 
-        let required = Self::required_bytes(page_count)
-            .ok_or(BitmapError::InvalidCapacity)?;
+        let required = Self::required_bytes(page_count).ok_or(BitmapError::InvalidCapacity)?;
 
         if storage.len() < required {
             return Err(BitmapError::StorageTooSmall);
@@ -66,34 +60,26 @@ impl<'a> Bitmap<'a> {
 
     /// Return the bitmap storage size in bytes.
     pub fn storage_size(&self) -> usize {
-        self.page_count / 8
-            + usize::from(self.page_count % 8 != 0)
+        self.page_count / 8 + usize::from(self.page_count % 8 != 0)
     }
 
     /// Copy the complete allocation state from another bitmap.
     ///
     /// Both bitmaps must track the same number of pages.
-    pub fn copy_from(
-        &mut self,
-        source: &Bitmap<'_>,
-    ) -> Result<(), BitmapError> {
+    pub fn copy_from(&mut self, source: &Bitmap<'_>) -> Result<(), BitmapError> {
         if self.page_count != source.page_count {
             return Err(BitmapError::PageCountMismatch);
         }
 
         let required = self.storage_size();
 
-        self.storage[..required]
-            .copy_from_slice(&source.storage[..required]);
+        self.storage[..required].copy_from_slice(&source.storage[..required]);
 
         Ok(())
     }
 
     /// Mark a page as free.
-    pub fn mark_free(
-        &mut self,
-        page_index: usize,
-    ) -> Result<(), BitmapError> {
+    pub fn mark_free(&mut self, page_index: usize) -> Result<(), BitmapError> {
         if page_index >= self.page_count {
             return Err(BitmapError::PageIndexOutOfRange);
         }
@@ -108,10 +94,7 @@ impl<'a> Bitmap<'a> {
     }
 
     /// Mark a page as reserved or allocated.
-    pub fn mark_used(
-        &mut self,
-        page_index: usize,
-    ) -> Result<(), BitmapError> {
+    pub fn mark_used(&mut self, page_index: usize) -> Result<(), BitmapError> {
         if page_index >= self.page_count {
             return Err(BitmapError::PageIndexOutOfRange);
         }
@@ -126,10 +109,7 @@ impl<'a> Bitmap<'a> {
     }
 
     /// Check whether a page is free.
-    pub fn is_free(
-        &self,
-        page_index: usize,
-    ) -> Result<bool, BitmapError> {
+    pub fn is_free(&self, page_index: usize) -> Result<bool, BitmapError> {
         if page_index >= self.page_count {
             return Err(BitmapError::PageIndexOutOfRange);
         }
@@ -175,15 +155,9 @@ mod tests {
         let mut storage = [0u8; 1];
         let mut bitmap = Bitmap::new(&mut storage, 8).unwrap();
 
-        assert_eq!(
-            bitmap.mark_free(8),
-            Err(BitmapError::PageIndexOutOfRange)
-        );
+        assert_eq!(bitmap.mark_free(8), Err(BitmapError::PageIndexOutOfRange));
 
-        assert_eq!(
-            bitmap.is_free(8),
-            Err(BitmapError::PageIndexOutOfRange)
-        );
+        assert_eq!(bitmap.is_free(8), Err(BitmapError::PageIndexOutOfRange));
     }
 
     #[test]
@@ -210,10 +184,7 @@ mod tests {
         target.copy_from(&source).unwrap();
 
         for page in 0..16 {
-            assert_eq!(
-                target.is_free(page),
-                source.is_free(page)
-            );
+            assert_eq!(target.is_free(page), source.is_free(page));
         }
     }
 

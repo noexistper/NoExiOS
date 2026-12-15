@@ -1,3 +1,3 @@
-pub mod framebuffer;
-pub mod font;
 pub mod boot_screen;
+pub mod font;
+pub mod framebuffer;

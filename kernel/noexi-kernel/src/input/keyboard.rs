@@ -1,4 +1,3 @@
-
 use core::arch::asm;
 
 // PS/2 keyboard controller ports.

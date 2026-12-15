@@ -22,9 +22,17 @@ pub fn initialise(config: &BootConfig) {
         BootMode::Verbose => {
             logging::log(config, LogLevel::Info, "Initialising in verbose mode.");
             logging::log(config, LogLevel::Debug, "Kernel configuration received.");
-            logging::log(config, LogLevel::Debug, "Preparing initialisation sequence.");
+            logging::log(
+                config,
+                LogLevel::Debug,
+                "Preparing initialisation sequence.",
+            );
         }
     }
 
-    logging::log(config, LogLevel::Info, "Kernel initialisation stage completed.");
+    logging::log(
+        config,
+        LogLevel::Info,
+        "Kernel initialisation stage completed.",
+    );
 }

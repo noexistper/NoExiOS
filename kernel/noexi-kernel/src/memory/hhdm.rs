@@ -1,5 +1,4 @@
-
-use crate::memory::regions::{RegionList, PAGE_SIZE};
+use crate::memory::regions::{PAGE_SIZE, RegionList};
 
 /// Safely calculate an HHDM virtual address for a physical range.
 ///
@@ -41,10 +40,7 @@ pub fn physical_range_to_virtual(
     for index in 0..regions.len() {
         let region = regions.get(index)?;
 
-        if region.is_allocatable()
-            && physical_start >= region.start
-            && physical_end <= region.end
-        {
+        if region.is_allocatable() && physical_start >= region.start && physical_end <= region.end {
             contained_in_usable_region = true;
             break;
         }
